@@ -1,4 +1,7 @@
 # 레미콘 관리팀 업무 자동화 툴킷
+**▶ 바로 써보기 (설치 없이 브라우저에서 실행)**
+- [원자재 발주량 계산기](https://mingjae-k.github.io/remicon-admin-tools/order-calculator/)
+- [운반비 명세서 생성기](https://mingjae-k.github.io/remicon-admin-tools/freight-statement/) · [예시 지급대장 다운로드](freight-statement/sample/)
 
 레미콘(레디믹스트 콘크리트) 공장 관리팀이 엑셀과 계산기로 손수 하던 반복 업무를 자동화하는 브라우저용 툴 모음입니다.
 
