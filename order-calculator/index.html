@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>원자재 발주량 계산기</title>
+<style>
+  :root{
+    --ink:#20242A;
+    --ink-soft:#454B52;
+    --paper:#EEECE3;
+    --paper-deep:#E2DFD3;
+    --line:#C8C2AF;
+    --pc:#8A8272;      /* 시멘트 분체 */
+    --pc-dark:#5F5949;
+    --fa:#565349;      /* 플라이애시 */
+    --fa-dark:#39362E;
+    --sp:#456179;      /* 슬래그파우더 */
+    --sp-dark:#2C4051;
+    --safety:#D9A02B;  /* 안전선 */
+    --alert:#B94A32;   /* 경고 */
+    --good:#5C7A45;    /* 양호 */
+    --white:#FBFAF6;
+    --mono: 'SFMono-Regular','Consolas','Menlo',monospace;
+    --sans: 'Pretendard','Apple SD Gothic Neo','Malgun Gothic',-apple-system,BlinkMacSystemFont,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);font-family:var(--sans);}
+  body{padding:28px 20px 80px;}
+  .wrap{max-width:1180px;margin:0 auto;}
+
+  header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;border-bottom:3px solid var(--ink);padding-bottom:16px;margin-bottom:24px;}
+  .brand-eyebrow{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-soft);font-weight:600;margin-bottom:4px;}
+  h1{margin:0;font-size:28px;font-weight:800;letter-spacing:-0.01em;}
+  .day-controls{display:flex;align-items:center;gap:10px;background:var(--white);border:1px solid var(--line);border-radius:10px;padding:10px 14px;}
+  .day-controls label{font-size:13px;color:var(--ink-soft);}
+  .toggle{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;}
+  .toggle input{width:18px;height:18px;accent-color:var(--alert);cursor:pointer;}
+
+  .friday-note{display:none;font-size:12px;color:var(--alert);margin-top:6px;max-width:260px;line-height:1.4;}
+  .friday-note.show{display:block;}
+
+  .section-label{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-soft);font-weight:700;margin:36px 0 12px;display:flex;align-items:center;gap:8px;}
+  .section-label::after{content:"";flex:1;height:1px;background:var(--line);}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:16px;}
+
+  .card{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:18px;position:relative;overflow:hidden;}
+  .card-head{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+  .badge{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:14px;flex-shrink:0;border:2px solid rgba(0,0,0,.15);}
+  .card-title{font-size:15px;font-weight:800;}
+  .card-sub{font-size:11px;color:var(--ink-soft);}
+
+  .card-body{display:flex;gap:16px;align-items:stretch;}
+  .gauge-col{flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:6px;}
+  .gauge-tons{font-family:var(--mono);font-weight:700;font-size:13px;}
+  .gauge-cap{font-size:10px;color:var(--ink-soft);}
+
+  .inputs-col{flex:1;display:flex;flex-direction:column;gap:12px;min-width:0;}
+  .field-label{font-size:11px;color:var(--ink-soft);font-weight:700;letter-spacing:.02em;margin-bottom:4px;display:block;}
+
+  .stepper{display:flex;align-items:center;gap:6px;}
+  .stepper button{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--paper);font-size:16px;font-weight:700;cursor:pointer;color:var(--ink);}
+  .stepper button:active{background:var(--paper-deep);}
+  .stepper input{width:56px;text-align:center;font-family:var(--mono);font-weight:700;font-size:14px;border:1px solid var(--line);border-radius:8px;padding:5px 2px;background:#fff;}
+  .stepper .unit{font-size:11px;color:var(--ink-soft);}
+
+  .demand-input{display:flex;align-items:center;gap:6px;}
+  .demand-input input{width:100%;font-family:var(--mono);font-weight:700;font-size:14px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff;}
+  .demand-input .unit{font-size:11px;color:var(--ink-soft);white-space:nowrap;}
+
+  .extra-field{display:none;}
+  .extra-field.show{display:block;}
+
+  /* result cards */
+  .result-card{background:var(--ink);color:var(--white);border-radius:14px;padding:18px 20px;}
+  .result-card .card-title{color:#fff;}
+  .result-row{display:flex;justify-content:space-between;align-items:baseline;padding:7px 0;border-bottom:1px dashed rgba(255,255,255,.15);font-size:13px;}
+  .result-row:last-child{border-bottom:none;}
+  .result-row .k{color:rgba(255,255,255,.65);}
+  .result-row .v{font-family:var(--mono);font-weight:700;font-size:14px;}
+  .result-row .v.big{font-size:20px;color:#F4D98A;}
+  .truck-pill{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border-radius:20px;padding:3px 10px;font-size:12px;margin-left:6px;}
+
+  .split-bar{display:flex;height:10px;border-radius:6px;overflow:hidden;margin:10px 0 4px;background:rgba(255,255,255,.12);}
+  .split-bar .dawn{background:#7C8C4B;}
+  .split-bar .biz{background:#D9A02B;}
+  .split-legend{display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,.65);}
+
+  .status-tag{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;margin-top:8px;}
+  .status-ok{background:#e4ecdc;color:var(--good);}
+  .status-warn{background:#fbe9d9;color:#9a5a1f;}
+  .status-alert{background:#f7ddd6;color:var(--alert);}
+
+  details.settings{margin-top:40px;background:var(--white);border:1px solid var(--line);border-radius:14px;padding:6px 20px;}
+  details.settings summary{cursor:pointer;font-weight:700;font-size:13px;padding:12px 0;list-style:none;display:flex;align-items:center;gap:8px;}
+  details.settings summary::-webkit-details-marker{display:none;}
+  details.settings summary::before{content:"⚙";font-size:14px;}
+  .settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;padding:6px 0 20px;}
+  .settings-grid label{font-size:12px;color:var(--ink-soft);font-weight:600;display:block;margin-bottom:5px;}
+  .settings-grid input{width:100%;font-family:var(--mono);font-size:13px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;}
+  .settings-note{font-size:11px;color:var(--ink-soft);margin-top:20px;line-height:1.6;}
+  .reset-btn{font-size:12px;background:var(--paper-deep);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:700;color:var(--ink);}
+
+  .footer-note{margin-top:30px;font-size:11px;color:var(--ink-soft);line-height:1.7;border-left:3px solid var(--line);padding-left:12px;}
+
+  @media (max-width:520px){
+    .card-body{flex-direction:column;align-items:center;}
+    header.top{flex-direction:column;align-items:stretch;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <div class="brand-eyebrow">레미콘 관리팀 도구</div>
+      <h1>원자재 발주량 계산기</h1>
+    </div>
+    <div>
+      <div class="day-controls">
+        <label class="toggle"><input type="checkbox" id="fridayToggle"> 금요일(연휴 전) 발주</label>
+      </div>
+      <div class="friday-note" id="fridayNote">월~화 물량이 많은 편이라 금요일 발주 시 주말+월요일분까지 더해서 계산합니다. 각 원자재의 "주말·월요일 추가 물량" 칸을 채워주세요.</div>
+    </div>
+  </header>
+
+  <div class="section-label">사일로 재고 입력 (칸 단위, 0.5칸 단위 조정)</div>
+  <div class="grid">
+
+    <!-- PC 500 -->
+    <div class="card" data-silo="pc500">
+      <div class="card-head">
+        <div class="badge" id="badge-pc500" style="background:var(--pc)">PC</div>
+        <div>
+          <div class="card-title">P/C · 500톤 사일로</div>
+          <div class="card-sub" id="sub-pc500">깔때기 90T + 1칸 73T · 총 6칸(528T)</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="gauge-col">
+          <svg id="gauge-pc500" width="70" height="150"></svg>
+          <div class="gauge-tons"><span id="tons-pc500">90</span> T</div>
+          <div class="gauge-cap" id="cap-pc500">/ 528T</div>
+        </div>
+        <div class="inputs-col">
+          <div>
+            <span class="field-label">현재 재고</span>
+            <div class="stepper">
+              <button onclick="stepKan('pc500',-0.5)">−</button>
+              <input type="number" step="0.5" min="0" id="kan-pc500" value="0" onchange="recalc()">
+              <button onclick="stepKan('pc500',0.5)">+</button>
+              <span class="unit">칸</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PC 300 -->
+    <div class="card" data-silo="pc300">
+      <div class="card-head">
+        <div class="badge" id="badge-pc300" style="background:var(--pc-dark)">PC</div>
+        <div>
+          <div class="card-title">P/C · 300톤 사일로</div>
+          <div class="card-sub" id="sub-pc300">깔때기 57T + 1칸 53T · 총 5칸(322T)</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="gauge-col">
+          <svg id="gauge-pc300" width="70" height="150"></svg>
+          <div class="gauge-tons"><span id="tons-pc300">57</span> T</div>
+          <div class="gauge-cap" id="cap-pc300">/ 322T</div>
+        </div>
+        <div class="inputs-col">
+          <div>
+            <span class="field-label">현재 재고</span>
+            <div class="stepper">
+              <button onclick="stepKan('pc300',-0.5)">−</button>
+              <input type="number" step="0.5" min="0" id="kan-pc300" value="0" onchange="recalc()">
+              <button onclick="stepKan('pc300',0.5)">+</button>
+              <span class="unit">칸</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FA -->
+    <div class="card" data-silo="fa">
+      <div class="card-head">
+        <div class="badge" id="badge-fa" style="background:var(--fa)">FA</div>
+        <div>
+          <div class="card-title">F/A 사일로 (200톤)</div>
+          <div class="card-sub" id="sub-fa">깔때기 30T + 1칸 30T</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="gauge-col">
+          <svg id="gauge-fa" width="70" height="150"></svg>
+          <div class="gauge-tons"><span id="tons-fa">30</span> T</div>
+          <div class="gauge-cap" id="cap-fa">/ 200T</div>
+        </div>
+        <div class="inputs-col">
+          <div>
+            <span class="field-label">현재 재고</span>
+            <div class="stepper">
+              <button onclick="stepKan('fa',-0.5)">−</button>
+              <input type="number" step="0.5" min="0" id="kan-fa" value="0" onchange="recalc()">
+              <button onclick="stepKan('fa',0.5)">+</button>
+              <span class="unit">칸</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SP -->
+    <div class="card" data-silo="sp">
+      <div class="card-head">
+        <div class="badge" id="badge-sp" style="background:var(--sp)">SP</div>
+        <div>
+          <div class="card-title">S/P 사일로 (200톤)</div>
+          <div class="card-sub" id="sub-sp">깔때기 30T + 1칸 30T</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="gauge-col">
+          <svg id="gauge-sp" width="70" height="150"></svg>
+          <div class="gauge-tons"><span id="tons-sp">30</span> T</div>
+          <div class="gauge-cap" id="cap-sp">/ 200T</div>
+        </div>
+        <div class="inputs-col">
+          <div>
+            <span class="field-label">현재 재고</span>
+            <div class="stepper">
+              <button onclick="stepKan('sp',-0.5)">−</button>
+              <input type="number" step="0.5" min="0" id="kan-sp" value="0" onchange="recalc()">
+              <button onclick="stepKan('sp',0.5)">+</button>
+              <span class="unit">칸</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label">내일 예상 물량 입력</div>
+  <div class="grid">
+    <div class="card">
+      <div class="card-title" style="margin-bottom:10px;">P/C (500+300 합산 기준)</div>
+      <span class="field-label">내일 물량</span>
+      <div class="demand-input"><input type="number" min="0" id="demand-pc-next" value="0" onchange="recalc()"><span class="unit">TON</span></div>
+      <div class="extra-field" id="extra-pc">
+        <span class="field-label" style="margin-top:10px;display:block;">주말·월요일 추가 물량</span>
+        <div class="demand-input"><input type="number" min="0" id="demand-pc-extra" value="0" onchange="recalc()"><span class="unit">TON</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title" style="margin-bottom:10px;">F/A</div>
+      <span class="field-label">내일 물량</span>
+      <div class="demand-input"><input type="number" min="0" id="demand-fa-next" value="0" onchange="recalc()"><span class="unit">TON</span></div>
+      <div class="extra-field" id="extra-fa">
+        <span class="field-label" style="margin-top:10px;display:block;">주말·월요일 추가 물량</span>
+        <div class="demand-input"><input type="number" min="0" id="demand-fa-extra" value="0" onchange="recalc()"><span class="unit">TON</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title" style="margin-bottom:10px;">S/P</div>
+      <span class="field-label">내일 물량</span>
+      <div class="demand-input"><input type="number" min="0" id="demand-sp-next" value="0" onchange="recalc()"><span class="unit">TON</span></div>
+      <div class="extra-field" id="extra-sp">
+        <span class="field-label" style="margin-top:10px;display:block;">주말·월요일 추가 물량</span>
+        <div class="demand-input"><input type="number" min="0" id="demand-sp-extra" value="0" onchange="recalc()"><span class="unit">TON</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label">발주 계산 결과</div>
+  <div class="grid">
+    <div class="result-card" id="result-pc">
+      <div class="card-title">P/C 발주 계획</div>
+      <div class="result-row"><span class="k">현재 재고 (500+300 합산)</span><span class="v" id="r-pc-current">-</span></div>
+      <div class="result-row"><span class="k">필요 물량(내일분+안전재고)</span><span class="v" id="r-pc-required">-</span></div>
+      <div class="result-row"><span class="k">발주량</span><span class="v big" id="r-pc-order">-</span></div>
+      <div class="result-row"><span class="k">필요 차량</span><span class="v" id="r-pc-trucks">-</span></div>
+      <div class="split-bar"><div class="dawn" id="split-pc-dawn" style="width:50%"></div><div class="biz" id="split-pc-biz" style="width:50%"></div></div>
+      <div class="split-legend"><span id="leg-pc-dawn">새벽 0대</span><span id="leg-pc-biz">업무시간 0대</span></div>
+      <div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:10px;" id="pc-hint"></div>
+      <div style="margin-top:12px;padding-top:10px;border-top:1px dashed rgba(255,255,255,.15);">
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:rgba(255,255,255,.85);font-weight:700;">
+          <span>500톤 사일로</span><span id="r-pc500-order">-</span>
+        </div>
+        <div style="font-size:11px;color:rgba(255,255,255,.55);margin-bottom:8px;" id="r-pc500-split">-</div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:rgba(255,255,255,.85);font-weight:700;">
+          <span>300톤 사일로</span><span id="r-pc300-order">-</span>
+        </div>
+        <div style="font-size:11px;color:rgba(255,255,255,.55);" id="r-pc300-split">-</div>
+      </div>
+    </div>
+
+    <div class="result-card" id="result-fa">
+      <div class="card-title">F/A 발주 계획</div>
+      <div class="result-row"><span class="k">현재 재고</span><span class="v" id="r-fa-current">-</span></div>
+      <div class="result-row"><span class="k">필요 물량(내일분+목표재고)</span><span class="v" id="r-fa-required">-</span></div>
+      <div class="result-row"><span class="k">발주량</span><span class="v big" id="r-fa-order">-</span></div>
+      <div class="result-row"><span class="k">필요 차량</span><span class="v" id="r-fa-trucks">-</span></div>
+      <div class="split-bar"><div class="dawn" id="split-fa-dawn" style="width:50%"></div><div class="biz" id="split-fa-biz" style="width:50%"></div></div>
+      <div class="split-legend"><span id="leg-fa-dawn">새벽 0대</span><span id="leg-fa-biz">업무시간 0대</span></div>
+      <div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:10px;" id="fa-hint"></div>
+    </div>
+
+    <div class="result-card" id="result-sp">
+      <div class="card-title">S/P 발주 계획</div>
+      <div class="result-row"><span class="k">현재 재고</span><span class="v" id="r-sp-current">-</span></div>
+      <div class="result-row"><span class="k">필요 물량(내일분+목표재고)</span><span class="v" id="r-sp-required">-</span></div>
+      <div class="result-row"><span class="k">발주량</span><span class="v big" id="r-sp-order">-</span></div>
+      <div class="result-row"><span class="k">필요 차량</span><span class="v" id="r-sp-trucks">-</span></div>
+      <div class="split-bar"><div class="dawn" id="split-sp-dawn" style="width:50%"></div><div class="biz" id="split-sp-biz" style="width:50%"></div></div>
+      <div class="split-legend"><span id="leg-sp-dawn">새벽 0대</span><span id="leg-sp-biz">업무시간 0대</span></div>
+      <div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:10px;" id="sp-hint"></div>
+    </div>
+  </div>
+
+  <details class="settings">
+    <summary>발주 기준값 설정 (안전재고 · 헤드룸 · 차량 톤수)</summary>
+    <div class="settings-grid">
+      <div><label>P/C 안전재고 목표 (TON, 약 1칸)</label><input type="number" id="set-pcSafety" onchange="saveSettings()"></div>
+      <div><label>P/C 새벽 헤드룸 (TON)</label><input type="number" id="set-pcHeadroom" onchange="saveSettings()"></div>
+      <div><label>F/A 목표 재고 (TON, 60~90 권장)</label><input type="number" id="set-faSafety" onchange="saveSettings()"></div>
+      <div><label>F/A 새벽 헤드룸 (TON)</label><input type="number" id="set-faHeadroom" onchange="saveSettings()"></div>
+      <div><label>S/P 목표 재고 (TON, 60~90 권장)</label><input type="number" id="set-spSafety" onchange="saveSettings()"></div>
+      <div><label>S/P 새벽 헤드룸 (TON)</label><input type="number" id="set-spHeadroom" onchange="saveSettings()"></div>
+      <div><label>P/C 1대당 적재량 (TON)</label><input type="number" id="set-truckPC" onchange="saveSettings()"></div>
+      <div><label>F/A 1대당 적재량 (TON)</label><input type="number" id="set-truckFA" onchange="saveSettings()"></div>
+      <div><label>S/P 1대당 적재량 (TON)</label><input type="number" id="set-truckSP" onchange="saveSettings()"></div>
+    </div>
+    <div style="font-size:12px;font-weight:700;margin:4px 0 8px;">사일로 사양 (우리 공장 눈금표에 맞게 수정)</div>
+    <div class="settings-grid" id="siloSettings"></div>
+    <button class="reset-btn" onclick="resetSettings()">기본값으로 초기화</button>
+    <div class="settings-note">
+      발주 로직: <b>발주량 = (내일 물량 + 안전/목표 재고) − 현재 재고</b>, 그 값을 트럭 적재량 기준으로 올림 처리합니다.<br>
+      새벽/업무시간 분할: 새벽에는 "사일로 최대치 − 헤드룸"까지만 채우도록 트럭 대수를 제한하고, 나머지는 업무시간에 채우도록 계산합니다. 값은 실제 발주 경험에 맞춰 자유롭게 조정하세요.
+    </div>
+  </details>
+
+  <div class="footer-note">
+    ※ 칸→톤 환산은 "깔때기 톤수 + 칸 수 × 1칸 톤수"로 선형 계산합니다. 기본값은 예시 공장 기준이므로, 아래 설정에서 사일로 사양을 우리 공장 눈금표에 맞게 바꿔 사용하세요. 설정은 이 브라우저에만 저장됩니다.
+  </div>
+
+</div>
+
+<script>
+const DEFAULT_SILO = {
+  pc500:{funnel:90, box:73, boxes:6, cap:528, color:'#8A8272'},
+  pc300:{funnel:57, box:53, boxes:5, cap:322, color:'#5F5949'},
+  fa:{funnel:30, box:30, boxes:6, cap:200, color:'#565349'},
+  sp:{funnel:30, box:30, boxes:6, cap:200, color:'#456179'},
+};
+const SILO_LABEL = {pc500:'P/C 사일로 ①', pc300:'P/C 사일로 ②', fa:'F/A 사일로', sp:'S/P 사일로'};
+const SILO_FIELDS = [['funnel','깔때기 톤수'],['box','1칸 톤수'],['boxes','칸 수'],['cap','최대 용량(T)']];
+let SILO = loadSilo();
+
+function loadSilo(){
+  const base = JSON.parse(JSON.stringify(DEFAULT_SILO));
+  try{
+    const raw = localStorage.getItem('rawMaterialCalcSilo');
+    if(raw){ const saved = JSON.parse(raw); Object.keys(base).forEach(k=>Object.assign(base[k], saved[k]||{})); }
+  }catch(e){}
+  return base;
+}
+function buildSiloSettings(){
+  const box = document.getElementById('siloSettings');
+  box.innerHTML = Object.keys(SILO).map(k=>SILO_FIELDS.map(([f,lab])=>
+    `<div><label>${SILO_LABEL[k]} · ${lab}</label><input type="number" min="0" id="silo-${k}-${f}" value="${SILO[k][f]}" onchange="saveSilo()"></div>`).join('')).join('');
+}
+function saveSilo(){
+  Object.keys(SILO).forEach(k=>SILO_FIELDS.forEach(([f])=>{
+    const v = parseFloat(document.getElementById(`silo-${k}-${f}`).value);
+    if(isFinite(v) && v>=0) SILO[k][f] = (f==='boxes') ? Math.max(1, Math.round(v)) : v;
+  }));
+  try{ localStorage.setItem('rawMaterialCalcSilo', JSON.stringify(SILO)); }catch(e){}
+  updateSiloLabels();
+  recalc();
+}
+function updateSiloLabels(){
+  Object.keys(SILO).forEach(k=>{
+    const c = SILO[k];
+    document.getElementById('sub-'+k).textContent = `깔때기 ${c.funnel}T + 1칸 ${c.box}T × ${c.boxes}칸`;
+    document.getElementById('cap-'+k).textContent = `/ ${c.cap}T`;
+  });
+}
+
+const DEFAULT_SETTINGS = {
+  pcSafety:73, pcHeadroom:100,
+  faSafety:75, faHeadroom:30,
+  spSafety:75, spHeadroom:30,
+  truckPC:26, truckFA:26, truckSP:30
+};
+
+let settings = loadSettings();
+
+function loadSettings(){
+  try{
+    const raw = localStorage.getItem('rawMaterialCalcSettings');
+    if(raw) return Object.assign({}, DEFAULT_SETTINGS, JSON.parse(raw));
+  }catch(e){}
+  return Object.assign({}, DEFAULT_SETTINGS);
+}
+function saveSettings(){
+  settings = {
+    pcSafety: num('set-pcSafety'), pcHeadroom: num('set-pcHeadroom'),
+    faSafety: num('set-faSafety'), faHeadroom: num('set-faHeadroom'),
+    spSafety: num('set-spSafety'), spHeadroom: num('set-spHeadroom'),
+    truckPC: num('set-truckPC'), truckFA: num('set-truckFA'), truckSP: num('set-truckSP'),
+  };
+  try{ localStorage.setItem('rawMaterialCalcSettings', JSON.stringify(settings)); }catch(e){}
+  recalc();
+}
+function resetSettings(){
+  settings = Object.assign({}, DEFAULT_SETTINGS);
+  try{ localStorage.setItem('rawMaterialCalcSettings', JSON.stringify(settings)); localStorage.removeItem('rawMaterialCalcSilo'); }catch(e){}
+  SILO = loadSilo(); buildSiloSettings(); updateSiloLabels();
+  fillSettingsUI();
+  recalc();
+}
+function fillSettingsUI(){
+  document.getElementById('set-pcSafety').value = settings.pcSafety;
+  document.getElementById('set-pcHeadroom').value = settings.pcHeadroom;
+  document.getElementById('set-faSafety').value = settings.faSafety;
+  document.getElementById('set-faHeadroom').value = settings.faHeadroom;
+  document.getElementById('set-spSafety').value = settings.spSafety;
+  document.getElementById('set-spHeadroom').value = settings.spHeadroom;
+  document.getElementById('set-truckPC').value = settings.truckPC;
+  document.getElementById('set-truckFA').value = settings.truckFA;
+  document.getElementById('set-truckSP').value = settings.truckSP;
+}
+
+function num(id){ return parseFloat(document.getElementById(id).value)||0; }
+
+function stepKan(key, delta){
+  const el = document.getElementById('kan-'+key);
+  let v = (parseFloat(el.value)||0) + delta;
+  if(v<0) v=0;
+  el.value = v;
+  recalc();
+}
+
+document.getElementById('fridayToggle').addEventListener('change', function(){
+  const on = this.checked;
+  document.getElementById('fridayNote').classList.toggle('show', on);
+  ['pc','fa','sp'].forEach(m=>document.getElementById('extra-'+m).classList.toggle('show', on));
+  recalc();
+});
+
+function kanToTons(key, kan){
+  const s = SILO[key];
+  return s.funnel + kan*s.box;
+}
+
+function drawGauge(svgId, cfg, currentTons){
+  const svg = document.getElementById(svgId);
+  const W=70, H=150, funnelH=26, bodyH=H-funnelH;
+  const frac = Math.max(0, Math.min(1, currentTons/cfg.cap));
+  const fillY = H - frac*H;
+
+  const outline = `M2,2 L${W-2},2 L${W-2},${bodyH} L${W/2},${H-2} L2,${bodyH} Z`;
+  let ticks='';
+  for(let i=1;i<cfg.boxes;i++){
+    const y = bodyH - (i*(bodyH/cfg.boxes));
+    ticks += `<line x1="2" y1="${y}" x2="${W-2}" y2="${y}" stroke="rgba(0,0,0,.18)" stroke-width="1"/>`;
+  }
+  svg.innerHTML = `
+    <defs>
+      <clipPath id="clip-${svgId}"><path d="${outline}"/></clipPath>
+      <linearGradient id="grad-${svgId}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${cfg.color}" stop-opacity="0.55"/>
+        <stop offset="100%" stop-color="${cfg.color}" stop-opacity="1"/>
+      </linearGradient>
+    </defs>
+    <path d="${outline}" fill="#fff" stroke="#3a3a34" stroke-width="1.5"/>
+    <g clip-path="url(#clip-${svgId})">
+      <rect x="0" y="${fillY}" width="${W}" height="${H-fillY}" fill="url(#grad-${svgId})"/>
+    </g>
+    ${ticks}
+    <path d="${outline}" fill="none" stroke="#3a3a34" stroke-width="1.5"/>
+  `;
+}
+
+function fmt(n){ return Math.round(n).toLocaleString('ko-KR'); }
+
+// 500톤/300톤 사일로 간 발주량·차량(새벽/업무시간) 배분
+// 배분 기준: 각 사일로의 "남은 여유 용량(캡 - 현재재고)" 비율에 따라 나눔 → 재고가 더 비어있는 사일로에 더 많이 배분
+function allocatePCSilos(tons500, tons300, pcOrder, pcTrucks, pcDawnTrucks, truckCap){
+  if(pcOrder<=0 || pcTrucks<=0){
+    return {
+      pc500:{tons:0, trucks:0, dawn:0, biz:0},
+      pc300:{tons:0, trucks:0, dawn:0, biz:0}
+    };
+  }
+
+  const room500 = Math.max(0, SILO.pc500.cap - tons500);
+  const room300 = Math.max(0, SILO.pc300.cap - tons300);
+  const totalRoom = room500 + room300;
+  const w500 = totalRoom>0 ? room500/totalRoom : 0.5;
+  const w300 = totalRoom>0 ? room300/totalRoom : 0.5;
+
+  let alloc500 = pcOrder*w500;
+  let alloc300 = pcOrder*w300;
+  if(alloc500 > room500){ const excess = alloc500-room500; alloc500 = room500; alloc300 += excess; }
+  if(alloc300 > room300){ const excess = alloc300-room300; alloc300 = room300; alloc500 += excess; }
+
+  // 톤 배분 비율대로 차량 대수 배분 (나머지가 큰 쪽에 1대씩 우선 배정)
+  const share500 = alloc500/pcOrder*pcTrucks;
+  const share300 = alloc300/pcOrder*pcTrucks;
+  let t500 = Math.floor(share500), t300 = Math.floor(share300);
+  let leftover = pcTrucks - t500 - t300;
+  if(leftover>0){
+    if((share500-t500) >= (share300-t300)){ t500 += 1; } else { t300 += 1; }
+    leftover -= 1;
+  }
+  if(leftover>0){ t500 += leftover; }
+
+  // 각 사일로 배분 차량 중 새벽/업무시간 비율 배분
+  const dShare500 = pcTrucks>0 ? (t500/pcTrucks*pcDawnTrucks) : 0;
+  const dShare300 = pcTrucks>0 ? (t300/pcTrucks*pcDawnTrucks) : 0;
+  let d500 = Math.min(t500, Math.floor(dShare500));
+  let d300 = Math.min(t300, Math.floor(dShare300));
+  let dLeftover = pcDawnTrucks - d500 - d300;
+  if(dLeftover>0){
+    const rem500 = dShare500-Math.floor(dShare500);
+    const rem300 = dShare300-Math.floor(dShare300);
+    if(rem500>=rem300 && d500<t500){ d500 += 1; dLeftover -= 1; }
+    else if(d300<t300){ d300 += 1; dLeftover -= 1; }
+    else if(d500<t500){ d500 += 1; dLeftover -= 1; }
+  }
+  if(dLeftover>0 && d500<t500){ const add=Math.min(dLeftover, t500-d500); d500+=add; dLeftover-=add; }
+  if(dLeftover>0 && d300<t300){ const add=Math.min(dLeftover, t300-d300); d300+=add; dLeftover-=add; }
+
+  return {
+    pc500:{tons:alloc500, trucks:t500, dawn:d500, biz:t500-d500},
+    pc300:{tons:alloc300, trucks:t300, dawn:d300, biz:t300-d300}
+  };
+}
+
+function recalc(){
+  const kanPC500 = num('kan-pc500');
+  const kanPC300 = num('kan-pc300');
+  const kanFA = num('kan-fa');
+  const kanSP = num('kan-sp');
+
+  const tonsPC500 = kanToTons('pc500', kanPC500);
+  const tonsPC300 = kanToTons('pc300', kanPC300);
+  const tonsFA = kanToTons('fa', kanFA);
+  const tonsSP = kanToTons('sp', kanSP);
+
+  document.getElementById('tons-pc500').textContent = fmt(tonsPC500);
+  document.getElementById('tons-pc300').textContent = fmt(tonsPC300);
+  document.getElementById('tons-fa').textContent = fmt(tonsFA);
+  document.getElementById('tons-sp').textContent = fmt(tonsSP);
+
+  drawGauge('gauge-pc500', SILO.pc500, tonsPC500);
+  drawGauge('gauge-pc300', SILO.pc300, tonsPC300);
+  drawGauge('gauge-fa', SILO.fa, tonsFA);
+  drawGauge('gauge-sp', SILO.sp, tonsSP);
+
+  const friday = document.getElementById('fridayToggle').checked;
+
+  // ---- P/C (combined) ----
+  const pcCurrent = tonsPC500 + tonsPC300;
+  const pcCap = SILO.pc500.cap + SILO.pc300.cap;
+  const pcDemand = num('demand-pc-next') + (friday? num('demand-pc-extra'):0);
+  const pcRequired = pcDemand + settings.pcSafety;
+  const pcOrder = Math.max(0, pcRequired - pcCurrent);
+  const pcTrucks = Math.ceil((pcOrder/settings.truckPC) - 1e-9);
+  const pcSafeMax = pcCap - settings.pcHeadroom;
+  const pcDawnMax = Math.max(0, pcSafeMax - pcCurrent);
+  const pcDawnTrucks = Math.min(pcTrucks, Math.floor(pcDawnMax/settings.truckPC + 1e-9));
+  const pcBizTrucks = pcTrucks - pcDawnTrucks;
+
+  document.getElementById('r-pc-current').textContent = fmt(pcCurrent)+' T';
+  document.getElementById('r-pc-required').textContent = fmt(pcRequired)+' T';
+  document.getElementById('r-pc-order').textContent = fmt(pcTrucks*settings.truckPC)+' T';
+  document.getElementById('r-pc-trucks').textContent = pcTrucks+'대';
+  renderSplit('pc', pcTrucks, pcDawnTrucks, pcBizTrucks);
+  const pc500Fill = tonsPC500/SILO.pc500.cap, pc300Fill = tonsPC300/SILO.pc300.cap;
+  const lowerSilo = pc500Fill<=pc300Fill ? '500톤' : '300톤';
+  document.getElementById('pc-hint').textContent =
+    (pcOrder>0 ? `두 사일로 중 ${lowerSilo} 사일로 충전율이 더 낮습니다. 배분 시 참고하세요.` : '현재 재고로 내일 물량 충당 가능, 발주 불필요.');
+
+  const pcAlloc = allocatePCSilos(tonsPC500, tonsPC300, pcOrder, pcTrucks, pcDawnTrucks, settings.truckPC);
+  document.getElementById('r-pc500-order').textContent = pcAlloc.pc500.trucks>0 ? fmt(pcAlloc.pc500.trucks*settings.truckPC)+' T · '+pcAlloc.pc500.trucks+'대' : '발주 없음';
+  document.getElementById('r-pc500-split').textContent = pcAlloc.pc500.trucks>0 ? `새벽 ${pcAlloc.pc500.dawn}대 · 업무시간 ${pcAlloc.pc500.biz}대` : '';
+  document.getElementById('r-pc300-order').textContent = pcAlloc.pc300.trucks>0 ? fmt(pcAlloc.pc300.trucks*settings.truckPC)+' T · '+pcAlloc.pc300.trucks+'대' : '발주 없음';
+  document.getElementById('r-pc300-split').textContent = pcAlloc.pc300.trucks>0 ? `새벽 ${pcAlloc.pc300.dawn}대 · 업무시간 ${pcAlloc.pc300.biz}대` : '';
+
+  // ---- F/A ----
+  calcSimple('fa', tonsFA, SILO.fa.cap, num('demand-fa-next')+(friday?num('demand-fa-extra'):0), settings.faSafety, settings.faHeadroom, settings.truckFA);
+
+  // ---- S/P ----
+  calcSimple('sp', tonsSP, SILO.sp.cap, num('demand-sp-next')+(friday?num('demand-sp-extra'):0), settings.spSafety, settings.spHeadroom, settings.truckSP);
+}
+
+function calcSimple(key, current, cap, demand, safety, headroom, truckCap){
+  const required = demand + safety;
+  const order = Math.max(0, required - current);
+  const trucks = Math.ceil((order/truckCap) - 1e-9);
+  const safeMax = cap - headroom;
+  const dawnMax = Math.max(0, safeMax - current);
+  const dawnTrucks = Math.min(trucks, Math.floor(dawnMax/truckCap + 1e-9));
+  const bizTrucks = trucks - dawnTrucks;
+
+  document.getElementById('r-'+key+'-current').textContent = fmt(current)+' T';
+  document.getElementById('r-'+key+'-required').textContent = fmt(required)+' T';
+  document.getElementById('r-'+key+'-order').textContent = fmt(trucks*truckCap)+' T';
+  document.getElementById('r-'+key+'-trucks').textContent = trucks+'대';
+  renderSplit(key, trucks, dawnTrucks, bizTrucks);
+
+  const projected = current + trucks*truckCap - demand;
+  let hint = '';
+  if(order<=0){ hint = '현재 재고로 내일 물량 충당 가능, 발주 불필요.'; }
+  else if(projected < safety*0.6){ hint = '발주 후에도 내일 소모분 감안 시 재고가 낮게 유지될 수 있어요.'; }
+  else { hint = `발주 후 내일 소모 반영 예상 재고 약 ${fmt(projected)}T.`; }
+  document.getElementById(key+'-hint').textContent = hint;
+}
+
+function renderSplit(key, total, dawn, biz){
+  const dawnPct = total>0 ? (dawn/total*100) : 50;
+  const bizPct = total>0 ? (biz/total*100) : 50;
+  document.getElementById('split-'+key+'-dawn').style.width = dawnPct+'%';
+  document.getElementById('split-'+key+'-biz').style.width = bizPct+'%';
+  document.getElementById('leg-'+key+'-dawn').textContent = '새벽 '+dawn+'대';
+  document.getElementById('leg-'+key+'-biz').textContent = '업무시간 '+biz+'대';
+}
+
+fillSettingsUI();
+buildSiloSettings();
+updateSiloLabels();
+recalc();
+</script>
+</body>
+</html>
